@@ -1,0 +1,34 @@
+# ==== .NET / Visual Studio 构建产物 ====
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa]rtifacts/
+publish/
+*.user
+*.suo
+*.userprefs
+.vs/
+*.nupkg
+*.snupkg
+TestResults/
+
+# ==== IDE ====
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# ==== Python 缓存（Tools 构建面板） ====
+__pycache__/
+*.pyc
+
+# ==== 录制样本（体积大，不入库；验收证据另行记录） ====
+*.mp4
+*.mkv
+samples/
+
+# ==== 系统文件 ====
+Thumbs.db
+Desktop.ini

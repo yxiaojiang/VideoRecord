@@ -1,0 +1,8 @@
+VideoRecord 方案审核从 PlanDocs/README.md 开始。STATUS.md 指定当前话题、轮次和接棒人。
+
+给提案方：读取 PlanDocs，把这件事写成提案并交接。
+给审核方：读取 PlanDocs，独立审核当前话题和轮次，写入 REVIEW.md 并更新 STATUS.md。
+收到审核意见后：读取 PlanDocs，按当前轮 REVIEW.md 逐条修订提案并交接。
+用户采纳时：我采纳这份方案，按 PlanDocs 规则记录决定并更新计划。
+
+方向与验收走 PlanDocs，代码审核走 CRDocs。审核依据和验收环境写入 REVIEW.md。审核收敛后由用户决定是否采纳。
