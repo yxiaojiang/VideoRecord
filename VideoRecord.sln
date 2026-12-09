@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VideoRecord.App", "src\VideoRecord.App\VideoRecord.App.csproj", "{2203500F-6269-4782-AF46-595AA0FCFE12}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VideoRecord.Tests", "tests\VideoRecord.Tests\VideoRecord.Tests.csproj", "{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2203500F-6269-4782-AF46-595AA0FCFE12}.Debug|x64.ActiveCfg = Debug|x64
+		{2203500F-6269-4782-AF46-595AA0FCFE12}.Debug|x64.Build.0 = Debug|x64
+		{2203500F-6269-4782-AF46-595AA0FCFE12}.Release|x64.ActiveCfg = Release|x64
+		{2203500F-6269-4782-AF46-595AA0FCFE12}.Release|x64.Build.0 = Release|x64
+		{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE}.Debug|x64.ActiveCfg = Debug|x64
+		{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE}.Debug|x64.Build.0 = Debug|x64
+		{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE}.Release|x64.ActiveCfg = Release|x64
+		{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{2203500F-6269-4782-AF46-595AA0FCFE12} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{BACDA84F-31A2-4D5D-B4BD-D9954A8124FE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+	EndGlobalSection
+EndGlobal
