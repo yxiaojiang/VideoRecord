@@ -218,7 +218,7 @@ internal static class Step3ReviewRegressionTests
             Assert(!string.IsNullOrWhiteSpace(errorAfterRetry), "重试后应保留可读错误");
 
             // 放行同会话迟到的旧启动失败结果：绝不能恢复已删除路径或覆盖重试后的最新错误。
-            wrapperA.PublishGate.TrySetResult();
+            wrapperA.PublishGate.TrySetResult(true);
             await startTaskA.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert(vmA.AccessibleFilePath is null && !vmA.HasAccessibleFilePath && !vmA.CanOpenFileLocation,
@@ -229,7 +229,7 @@ internal static class Step3ReviewRegressionTests
         }
         finally
         {
-            wrapperA.PublishGate.TrySetResult();
+            wrapperA.PublishGate.TrySetResult(true);
         }
 
         // 子场景 B：同会话迟到的首次停录失败结果晚于释放重试到达。
@@ -267,7 +267,7 @@ internal static class Step3ReviewRegressionTests
                 "等待界面同步重试后的空路径快照");
             string? errorAfterRetryB = vmB.ErrorMessage;
 
-            wrapperB.PublishFirstStopGate.TrySetResult();
+            wrapperB.PublishFirstStopGate.TrySetResult(true);
             await firstStopTask.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert(vmB.AccessibleFilePath is null && !vmB.HasAccessibleFilePath && !vmB.CanOpenFileLocation,
@@ -277,7 +277,7 @@ internal static class Step3ReviewRegressionTests
         }
         finally
         {
-            wrapperB.PublishFirstStopGate.TrySetResult();
+            wrapperB.PublishFirstStopGate.TrySetResult(true);
         }
     }
 
@@ -290,7 +290,7 @@ internal static class Step3ReviewRegressionTests
         string dir = createCaseDir("T42_S3_06_LateFileNotice");
         return RunOnStaWpfAsync(async dispatcher =>
         {
-            var fallbackEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var fallbackEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var fallbackRelease = new ManualResetEventSlim();
             bool blockFallback = false;
             bool delayStop = false;
@@ -326,7 +326,7 @@ internal static class Step3ReviewRegressionTests
                 {
                     if (blockFallback)
                     {
-                        fallbackEntered.TrySetResult();
+                        fallbackEntered.TrySetResult(true);
                         Assert(fallbackRelease.Wait(TimeSpan.FromSeconds(5)), "等待回退闸门超时");
                     }
                 }
@@ -373,7 +373,8 @@ internal static class Step3ReviewRegressionTests
             finally
             {
                 fallbackRelease.Set();
-                factory.CreatedInstances[^1].EmitCompleted(factory.CreatedInstances[^1].LastOutputPath ?? string.Empty);
+                var lastInstance = factory.CreatedInstances[factory.CreatedInstances.Count - 1];
+                lastInstance.EmitCompleted(lastInstance.LastOutputPath ?? string.Empty);
                 await WaitUntilAsync(() => service.CurrentState == RecordingState.Idle, TimeSpan.FromSeconds(5), "等待会话 2 收口");
             }
 
@@ -383,7 +384,7 @@ internal static class Step3ReviewRegressionTests
 
     private static Task RunOnStaWpfAsync(Func<Dispatcher, Task> body)
     {
-        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
             Dispatcher? dispatcher = null;
@@ -396,7 +397,7 @@ internal static class Step3ReviewRegressionTests
                     try
                     {
                         await body(dispatcher);
-                        tcs.TrySetResult();
+                        tcs.TrySetResult(true);
                     }
                     catch (Exception ex)
                     {
@@ -445,7 +446,7 @@ internal static class Step3ReviewRegressionTests
     private sealed class DelayedStartService(IScreenRecordingService inner) : IScreenRecordingService
     {
         public TaskCompletionSource<RecordingStartResult> CapturedStartResult { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource PublishGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> PublishGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public RecordingState CurrentState => inner.CurrentState;
         public RecordingSessionSnapshot CurrentSnapshot => inner.CurrentSnapshot;
@@ -470,7 +471,7 @@ internal static class Step3ReviewRegressionTests
     {
         private int _stopCount;
         public TaskCompletionSource<RecordingStopResult> CapturedFirstStop { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource PublishFirstStopGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> PublishFirstStopGate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public RecordingState CurrentState => inner.CurrentState;
         public RecordingSessionSnapshot CurrentSnapshot => inner.CurrentSnapshot;

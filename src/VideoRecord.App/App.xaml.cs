@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Diagnostics;
 using System.Windows;
 using ScreenRecorderLib;
 using VideoRecord.App.Models;
@@ -13,6 +14,14 @@ namespace VideoRecord.App;
 /// </summary>
 public partial class App : Application
 {
+    internal static int CurrentProcessId { get; } = GetCurrentProcessId();
+
+    private static int GetCurrentProcessId()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.Id;
+    }
+
     /// <summary>
     /// 应用启动时创建主窗口；如传入 --probe 参数则进入第 1 步自动化实录模式。
     /// </summary>
@@ -65,10 +74,10 @@ public partial class App : Application
         double staticSec = double.Parse(GetArgValue(args, "--static-sec") ?? "5", CultureInfo.InvariantCulture);
         double motionSec = double.Parse(GetArgValue(args, "--motion-sec") ?? "10", CultureInfo.InvariantCulture);
         double killAfterSec = double.Parse(GetArgValue(args, "--kill-after-sec") ?? "0", CultureInfo.InvariantCulture);
-        var bitrateMode = Enum.Parse<H264BitrateControlMode>(
+        var bitrateMode = (H264BitrateControlMode)Enum.Parse(typeof(H264BitrateControlMode),
             GetArgValue(args, "--bitrate-mode") ?? defaults.BitrateMode.ToString(),
             ignoreCase: true);
-        var captureApi = Enum.Parse<RecorderApi>(
+        var captureApi = (RecorderApi)Enum.Parse(typeof(RecorderApi),
             GetArgValue(args, "--api") ?? defaults.CaptureApi.ToString(),
             ignoreCase: true);
 

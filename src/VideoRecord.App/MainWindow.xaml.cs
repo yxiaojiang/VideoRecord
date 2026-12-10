@@ -255,6 +255,14 @@ public partial class MainWindow : Window
         await ViewModel.OpenAccessibleFileAsync();
     }
 
+    private void LicenseButton_Click(object sender, RoutedEventArgs e)
+    {
+        using Stream license = typeof(MainWindow).Assembly.GetManifestResourceStream("VideoRecord.ScreenRecorderLib.LICENSE")
+            ?? throw new InvalidDataException("缺少 ScreenRecorderLib 许可资源。");
+        using var reader = new StreamReader(license);
+        MessageBox.Show(this, reader.ReadToEnd(), "ScreenRecorderLib MIT 许可", MessageBoxButton.OK);
+    }
+
     // -------------------------------------------------------------------------
     // 自动化实录探针流程（保留第 1/2 步回归兼容）
     // -------------------------------------------------------------------------
@@ -413,7 +421,7 @@ public partial class MainWindow : Window
 
     private void PrepareTestAudioWav()
     {
-        _tempWavPath = Path.Combine(Path.GetTempPath(), $"videorecord_test_tone_{Environment.ProcessId}.wav");
+        _tempWavPath = Path.Combine(Path.GetTempPath(), $"videorecord_test_tone_{App.CurrentProcessId}.wav");
         const int sampleRate = 48000;
         const int seconds = 16;
         const int totalSamples = sampleRate * seconds;
@@ -515,7 +523,7 @@ public partial class MainWindow : Window
 
     private void FlushManualLogIfConfigured()
     {
-        if (!string.IsNullOrWhiteSpace(_manualLogPath))
+        if (_manualLogPath is not null && !string.IsNullOrWhiteSpace(_manualLogPath))
         {
             FlushLogToFile(_manualLogPath);
         }

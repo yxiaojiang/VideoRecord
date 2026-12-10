@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using VideoRecord.App.Models;
 using VideoRecord.App.Services;
 
@@ -72,7 +73,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _utcNowProvider = utcNowProvider ?? (() => DateTimeOffset.UtcNow);
         _logSink = logSink;
 
-        _outputDirectory = string.IsNullOrWhiteSpace(initialOutputDirectory)
+        _outputDirectory = initialOutputDirectory is null || string.IsNullOrWhiteSpace(initialOutputDirectory)
             ? RecordingConfig.CreateDefault().OutputDirectory
             : initialOutputDirectory.Trim();
 
@@ -131,7 +132,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>界面展示用的可用文件路径文本。</summary>
-    public string AccessibleFileDisplay => string.IsNullOrWhiteSpace(_accessibleFilePath) ? "暂无输出文件" : _accessibleFilePath;
+    public string AccessibleFileDisplay => _accessibleFilePath is null || string.IsNullOrWhiteSpace(_accessibleFilePath)
+        ? "暂无输出文件"
+        : _accessibleFilePath;
 
     /// <summary>当前是否存在可访问的输出或保留文件路径。</summary>
     public bool HasAccessibleFilePath => !string.IsNullOrWhiteSpace(_accessibleFilePath);
@@ -375,7 +378,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             string? selected = _host.PickFolder(initialDirForDialog);
-            if (_disposed || string.IsNullOrWhiteSpace(selected))
+            if (_disposed || selected is null || string.IsNullOrWhiteSpace(selected))
             {
                 return false;
             }
@@ -390,6 +393,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OutputDirectory = selected.Trim();
             AppendLog($"[界面] 已更新保存目录：{OutputDirectory}");
             return true;
+        }
+        catch (COMException ex)
+        {
+            ErrorMessage = $"无法选择保存目录：{ex.Message}";
+            RefreshDetailNotice();
+            AppendLog($"[界面] {ErrorMessage}（HRESULT 0x{ex.HResult:X8}）");
+            return false;
         }
         finally
         {
@@ -445,13 +455,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <returns>是否成功发起定位操作。</returns>
     public async Task<bool> OpenAccessibleFileAsync()
     {
-        if (!CanOpenFileLocation || string.IsNullOrWhiteSpace(AccessibleFilePath))
+        string? targetFile = AccessibleFilePath;
+        if (!CanOpenFileLocation || targetFile is null || string.IsNullOrWhiteSpace(targetFile))
         {
             return false;
         }
 
         long initiatedSessionId = _recordingService.CurrentSnapshot.SessionId;
-        string targetFile = AccessibleFilePath;
         try
         {
             (bool opened, string? fallbackNotice, string? error) = await Task.Run(() =>

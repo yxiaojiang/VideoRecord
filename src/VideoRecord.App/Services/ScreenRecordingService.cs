@@ -63,7 +63,10 @@ public sealed class ScreenRecordingService : IScreenRecordingService
         string? nativeLogPath = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(config);
+        if (config is null)
+        {
+            throw new ArgumentNullException(nameof(config));
+        }
 
         RecordingSession? session = null;
         RecordingSessionSnapshot? startingSnapshot = null;
@@ -302,17 +305,18 @@ public sealed class ScreenRecordingService : IScreenRecordingService
         FileOperationResult reserveResult = _fileCommitter.ReserveTempFileStream(
             resolvedOutputDir,
             session.StartedAtLocal,
-            Environment.ProcessId);
+            App.CurrentProcessId);
 
+        string? tempFilePath = reserveResult.AccessiblePath;
         if (!reserveResult.Succeeded ||
-            string.IsNullOrWhiteSpace(reserveResult.AccessiblePath) ||
+            tempFilePath is null ||
+            string.IsNullOrWhiteSpace(tempFilePath) ||
             reserveResult.OpenedStream is null)
         {
             reserveResult.OpenedStream?.Dispose();
             return BackgroundStartPrep.PreStartFailed(reserveResult.ErrorMessage ?? "无法创建同目录临时录制文件。");
         }
 
-        string tempFilePath = reserveResult.AccessiblePath;
         Stream tempStream = reserveResult.OpenedStream;
         lock (_syncRoot)
         {

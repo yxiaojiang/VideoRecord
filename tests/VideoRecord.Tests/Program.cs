@@ -100,7 +100,7 @@ internal static class Program
         string modeTag = runReal ? "real" : "default";
         for (int attempt = 0; attempt < 32; attempt++)
         {
-            string runId = $"run_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}_{modeTag}";
+            string runId = $"run_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N").Substring(0, 8)}_{modeTag}";
             string candidate = Path.Combine(baseDir, runId);
             if (!Directory.Exists(candidate))
             {
@@ -269,7 +269,7 @@ internal static class Program
         Assert(!startB.Succeeded && startB.FinalState == RecordingState.Error, "启动期失败回调应进入 Error");
         Assert(factory.CreatedInstances[1].DisposeCallCount == 1, "启动期失败回调后应单次 Dispose");
         Assert(!string.IsNullOrWhiteSpace(startB.AccessibleFilePath)
-            && startB.AccessibleFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && startB.AccessibleFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(startB.AccessibleFilePath), "启动期非空失败产物应保留为 _incomplete");
 
         // 场景 C：清理完毕后可直接重试成功。
@@ -397,7 +397,7 @@ internal static class Program
         Assert(!stop1.Succeeded && stop1.FinalState == RecordingState.Error, "录制中失败应落入 Error");
         Assert(first.DisposeCallCount == 1, "应后台单次释放");
         Assert(!string.IsNullOrWhiteSpace(stop1.OutputFilePath)
-            && stop1.OutputFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && stop1.OutputFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(stop1.OutputFilePath), "非空产物应保留为 _incomplete");
 
         // 清理完毕后可重试。
@@ -441,7 +441,7 @@ internal static class Program
             "Stop() 异常应按结果未知进入 Error");
         Assert(factory.CreatedInstances[0].DisposeCallCount == 1, "应进入主动释放并单次 Dispose");
         Assert(!string.IsNullOrWhiteSpace(stop.OutputFilePath)
-            && stop.OutputFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && stop.OutputFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(stop.OutputFilePath), "应保留非空 _incomplete 产物");
     }
 
@@ -490,7 +490,7 @@ internal static class Program
             "仅收到 Idle 且无终态回调时应超时进入结果未知 Error");
         Assert(factory.CreatedInstances[0].DisposeCallCount == 1, "超时后应主动单次释放");
         Assert(!string.IsNullOrWhiteSpace(stop.OutputFilePath)
-            && stop.OutputFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && stop.OutputFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(stop.OutputFilePath), "无回调超时后非空临时文件应保留为 _incomplete");
     }
 
@@ -671,7 +671,7 @@ internal static class Program
         File.WriteAllText(existing1, "EXISTING-1");
 
         var committer = new RecordingFileCommitter();
-        var reserve = committer.ReserveTempFileStream(dir, stamp, Environment.ProcessId);
+        var reserve = committer.ReserveTempFileStream(dir, stamp, VideoRecord.App.App.CurrentProcessId);
         Assert(reserve.Succeeded && reserve.OpenedStream is not null, "占位应成功");
         byte[] newPayload = Encoding.UTF8.GetBytes("NEW-COMMIT-2");
         reserve.OpenedStream!.Write(newPayload, 0, newPayload.Length);
@@ -741,12 +741,12 @@ internal static class Program
         // 14a：输出目录路径被同名文件占住 → 占位直接失败。
         string fileAsDir = Path.Combine(dir, "not_a_directory");
         File.WriteAllText(fileAsDir, "i am a file");
-        var badReserve = committer.ReserveTempFileStream(fileAsDir, stamp, Environment.ProcessId);
+        var badReserve = committer.ReserveTempFileStream(fileAsDir, stamp, VideoRecord.App.App.CurrentProcessId);
         Assert(!badReserve.Succeeded && badReserve.OpenedStream is null, "目录路径为普通文件时占位必须失败");
 
         // 14b：提交阶段发生非冲突 I/O 失败（源文件被外部独占锁占用，触发 ERROR_SHARING_VIOLATION）。
         string subDir = Path.Combine(dir, "locked_commit");
-        var reserve = committer.ReserveTempFileStream(subDir, stamp, Environment.ProcessId);
+        var reserve = committer.ReserveTempFileStream(subDir, stamp, VideoRecord.App.App.CurrentProcessId);
         Assert(reserve.Succeeded && reserve.OpenedStream is not null, "占位应成功");
         byte[] data = Encoding.UTF8.GetBytes("LOCKED-NON-CONFLICT-DATA");
         reserve.OpenedStream!.Write(data, 0, data.Length);
@@ -789,8 +789,9 @@ internal static class Program
         File.WriteAllText(existingIncomplete, "OLD-INCOMPLETE");
 
         // 场景 A：非空失败临时文件遇到同名 _incomplete 冲突 → 保留为 _incomplete_1.mp4。
-        var resNonEmpty = committer.ReserveTempFileStream(dir, stamp, Environment.ProcessId);
-        resNonEmpty.OpenedStream!.Write(Encoding.UTF8.GetBytes("NEW-INCOMPLETE-BYTES"));
+        var resNonEmpty = committer.ReserveTempFileStream(dir, stamp, VideoRecord.App.App.CurrentProcessId);
+        byte[] incompletePayload = Encoding.UTF8.GetBytes("NEW-INCOMPLETE-BYTES");
+        resNonEmpty.OpenedStream!.Write(incompletePayload, 0, incompletePayload.Length);
         resNonEmpty.OpenedStream.Dispose();
 
         var preserveNonEmpty = committer.PreserveIncompleteFileOrCleanupZeroByte(resNonEmpty.AccessiblePath!, stamp);
@@ -800,7 +801,7 @@ internal static class Program
         Assert(File.ReadAllText(existingIncomplete) == "OLD-INCOMPLETE", "已有 _incomplete 文件不可被覆盖");
 
         // 场景 B：零字节失败临时文件 → 确认删除。
-        var resZero = committer.ReserveTempFileStream(dir, stamp, Environment.ProcessId);
+        var resZero = committer.ReserveTempFileStream(dir, stamp, VideoRecord.App.App.CurrentProcessId);
         resZero.OpenedStream!.Dispose();
         var preserveZero = committer.PreserveIncompleteFileOrCleanupZeroByte(resZero.AccessiblePath!, stamp);
         Assert(preserveZero.Succeeded && preserveZero.DeletedZeroByteTempFile && !File.Exists(resZero.AccessiblePath!),

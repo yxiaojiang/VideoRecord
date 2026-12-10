@@ -1,15 +1,15 @@
-# 当前任务 — 空闲（IDLE）
+# 当前任务 — VR-PKG-001
 
-- **状态**　`IDLE`（无进行中的代码审查任务）
-- **日期与分支**　2026-12-09 / `main`，基线 `7fc4a22c5f6cb8521611025ee98f05afa57b1675`
-- **最近收口任务**　`VR-CORE-001`（第 1~3 步均已终审 `APPROVED`；第 4 步第 5 轮独立复审结论为 `REJECTED`，因业务本体已实测满足正常录屏需求且剩余项仅限验收脚本细节与单端点硬件限制，经用户明确决策收口归档，未改写历史审核结论）
-- **延期与边界**　`DEF-001`（真实无默认播放端点）、`DEF-002`（双播放端点切换实测）、`DEF-003`（Windows 11 x64 实机）、`DEF-004`（P2 `S3-07` 横幅优先级）均原样保留在 [`DEFERRED.md`](DEFERRED.md)，后续如需重启实机补测或新功能开发再行立项。
-- **下一步**　等待用户后续新需求或专项缺陷修复任务；启动新任务前按 [`README.md`](README.md) 建立新的交接记录。
+- **状态**　`APPROVED`
+- **Review Tier: L1（轻量级）**
+- **日期与分支**　2026-12-10，`lightweight-version`，审核工作树基于 `bfd3b5a65f6a0f34dec066c9ff53299c605bad3c`。`main` 与 `v1.0.0` 均为 `a733f9cfcb642127f7cdd37ae51eec037c4e965c`。
+- **通过范围**　`net48` x64 WPF 目录版、COM 选目录与 PMv2、单 EXE 交付与内嵌 MIT 许可、缓存替换和空目录实录。
+- **审核结论**　L1 独立审核通过，P0/P1/P2 均为 0。`VR-PKG-001-R3-01` 已关闭。独立构建成功，默认 `41/41`、含实录 `42/42`。唯一送审 EXE 为 `1,291,264` 字节，SHA-256 为 `EB291F4DEBA006AD8E99EC017554D18BEED3A3306AAEAB0ACC2127A1FBCAEF0D`，与实录启动副本一致。严格解码、CFR、四边画面、首尾同步与同期麦克风对照通过。
+- **证据边界**　实测环境为 Windows 10 Pro 22H2 x64 与 Framework 4.8.1。原始 Framework 4.8、无 .NET 10 的纯净主机、Windows 10 1903、Windows 11、缺运行组件和产品临时目录回退仍待实机验证。 [独立审核](REVIEW.md) · [既有延期项](DEFERRED.md)
+- **下一步**　本轮审核收口，交付依据为本次实测的产物摘要及 [实施记录](IMPLEMENTATION.md)。
 
-## 历史归档入口
+| 轮次 | 执行材料 | 独立审核 |
+| --- | --- | --- |
+| 第 1 轮 | [实施与自测证据](IMPLEMENTATION.md) | [APPROVED（L1）](REVIEW.md) |
 
-- [`VR-CORE-001` 第 4 步第 3~5 轮（用户收口归档）](archive/2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审/INDEX.md)
-- [`VR-CORE-001` 第 4 步第 2 轮](archive/2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证/INDEX.md)
-- [`VR-CORE-001` 第 4 步第 1 轮](archive/2026-12-09_VR-CORE-001_第4步第1轮验收与送审/INDEX.md)
-- [`VR-CORE-001` 第 3 步（终审 `APPROVED`）](archive/2026-12-09_VR-CORE-001_第3步WPF界面与关窗/INDEX.md)
-- [归档总索引](archive/INDEX.md)
+历史任务见 [归档总索引](archive/INDEX.md)。

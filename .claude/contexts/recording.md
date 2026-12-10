@@ -1,7 +1,6 @@
 # 录制模块当前态
 
-- 2026-12-09，`VR-CORE-001` 第 3 步“WPF 界面与关窗”第 3 轮独立复审为 `APPROVED`。关窗与停录按会话共享收尾任务，排队关闭期间禁用新录制，实际关闭前复核会话及资源。迟到的启停结果尊重当前快照，异步目录和文件定位反馈保留当前关窗与停录提示。 [第 3 步终审](../../CRDocs/REVIEW.md#第-3-轮独立复审)
-- 核心入口为 `src/VideoRecord.App/Services/IScreenRecordingService.cs` 与 `ScreenRecordingService.cs`。单次录制会话的资源、收尾任务与状态广播由 `RecordingSession.cs` 管理。广播在发布时固定订阅者集合，按订阅者过滤版本并在服务锁外调用。窗口通过 `MainWindow.xaml.cs`、`ViewModels/MainViewModel.cs` 和 `ViewModels/WindowInteractionHost.cs` 接入状态与 Dispatcher。
-- `ScreenRecorderLibBackend.cs` 使用流重载写入同目录 `FileMode.CreateNew` 独占流。确认原生释放后才关闭流并由 `RecordingFileCommitter.cs` 处理结果。释放异常保留会话和流并阻止新录制，重试若仍无法确认释放则继续持有资源。 [第 2 步终审归档](../../CRDocs/archive/2026-12-09_VR-CORE-001_第2步第3至5轮复审与终审/INDEX.md)
-- 本轮默认回归 `41/41`，上一轮三个交错复现均通过。独立复核两条 T16 送审实录的严格解码，运行副本空闲窗口正常退出且无残留进程。真实原生释放故障、断连网络卷、人工点选强退、设备和音画同步、Windows 11 待验。P2 `DEF-004` 记录终态录制错误横幅可能被同会话迟到的目录操作错误覆盖。 [延期清单](../../CRDocs/DEFERRED.md)
-- 进入第 4 步前先归档第 3 步全部三轮活动记录并更新索引。 [当前计划](../Plan.md) · [归档索引](../../CRDocs/archive/INDEX.md)
+- 2026-12-10，`VR-PKG-001` 在 `lightweight-version` 通过 L1 独立审核，`VR-PKG-001-R3-01` 已关闭。录制技术迁至 `net48` x64，仍固定 ScreenRecorderLib 7.0.1。独立构建后的目录版默认回归 `41/41`、含实录 `42/42`。单 EXE 硬编与软编均实测为 1920×1080 H.264/AAC、30 FPS，15 秒及 5 分钟首尾音画偏差均在 `±100 ms` 内。 [独立审核](../../CRDocs/REVIEW.md) · [实施证据](../../CRDocs/IMPLEMENTATION.md)
+- 核心入口为 `src/VideoRecord.App/Services/IScreenRecordingService.cs` 和 `ScreenRecordingService.cs`。`RecordingSession.cs` 管理会话资源和收尾任务。状态通知在发布时固定订阅者集合，按订阅者过滤版本并在服务锁外调用。窗口经 `MainWindow.xaml.cs`、`ViewModels/MainViewModel.cs` 和 `ViewModels/WindowInteractionHost.cs` 接入状态、目录选择与 Dispatcher。
+- `ScreenRecorderLibBackend.cs` 仅接入默认系统播放端点的回环源。使用 `FileMode.CreateNew` 占位的同目录独占流录制，确认原生释放后关闭流再提交。释放异常保留会话与流并阻止新录制，二参数 `File.Move` 保留无覆盖语义。
+- 轻量入口 `src/VideoRecord.App/Program.cs` 负责从内嵌资源定位和校验缓存。空请求方允许绑定，有效缓存热复用，损坏缓存关闭校验句柄后以 `MoveFileExW` 原子替换，二次摘要一致后加载。目录版沿用常规 WPF 入口。 [实施记录](../../CRDocs/IMPLEMENTATION.md) · [延期项](../../CRDocs/DEFERRED.md)

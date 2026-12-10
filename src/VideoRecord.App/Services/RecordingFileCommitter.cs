@@ -43,13 +43,13 @@ public sealed record FileOperationResult
 
 /// <summary>
 /// 录制输出目录、同目录临时占位、无覆盖提交与失败产物保留管理器。
-/// 职责：严格执行“CreateNew 临时占位 → 释放后同目录 File.Move(overwrite: false) 提交 → 仅目标同名冲突递增后缀 → 失败/未知保留 _incomplete 或清理零字节”的文件所有权契约。
+/// 职责：严格执行“CreateNew 临时占位 → 释放后同目录无覆盖移动 → 仅目标同名冲突递增后缀 → 失败/未知保留 _incomplete 或清理零字节”的文件所有权契约。
 /// 依赖：依赖 System.IO 与 Windows Win32 冲突错误码约定。
 /// 生命周期边界：无状态服务组件，每次调用仅操作当次会话传入的路径，绝不认领历史遗留临时文件。
 /// </summary>
 public sealed class RecordingFileCommitter
 {
-    // Windows 下 FileMode.CreateNew / File.Move(overwrite: false) 目标已存在时对应的 Win32 错误码。
+    // Windows 下 FileMode.CreateNew 或 File.Move 遇到同名目标时的 Win32 错误码。
     private const int Win32ErrorFileExists = 80;
     private const int Win32ErrorAlreadyExists = 183;
 
@@ -71,7 +71,7 @@ public sealed class RecordingFileCommitter
         int maxCommitSuffixAttempts = 1000,
         Func<FileStream, Stream>? streamDecorator = null)
     {
-        _randomTokenProvider = randomTokenProvider ?? (() => Guid.NewGuid().ToString("N")[..8]);
+        _randomTokenProvider = randomTokenProvider ?? (() => Guid.NewGuid().ToString("N").Substring(0, 8));
         _streamDecorator = streamDecorator;
         _maxTempReserveAttempts = Math.Max(1, maxTempReserveAttempts);
         _maxCommitSuffixAttempts = Math.Max(1, maxCommitSuffixAttempts);
@@ -86,7 +86,7 @@ public sealed class RecordingFileCommitter
     public static string ResolveOutputDirectory(string? configuredDirectory)
     {
         string rawPath;
-        if (string.IsNullOrWhiteSpace(configuredDirectory))
+        if (configuredDirectory is null || string.IsNullOrWhiteSpace(configuredDirectory))
         {
             string myVideos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             if (string.IsNullOrWhiteSpace(myVideos))
@@ -337,7 +337,7 @@ public sealed class RecordingFileCommitter
             try
             {
                 // 同目录原子重命名，严格禁止覆盖任何已有文件。
-                File.Move(tempFilePath, destinationPath, overwrite: false);
+                File.Move(tempFilePath, destinationPath);
                 return new FileOperationResult
                 {
                     Succeeded = true,
@@ -423,7 +423,7 @@ public sealed class RecordingFileCommitter
             return (false, Models.RecordingState.Error, preserved, $"{failureMessage}（已保守保留原临时文件）");
         }
 
-        if (hasValidSuccessTerminal && !string.IsNullOrWhiteSpace(tempFilePath))
+        if (hasValidSuccessTerminal && tempFilePath is not null && !string.IsNullOrWhiteSpace(tempFilePath))
         {
             FileOperationResult commitResult = await Task.Run(() => CommitCompletedFile(tempFilePath, sessionStartedLocal));
             if (commitResult.Succeeded)
@@ -439,8 +439,10 @@ public sealed class RecordingFileCommitter
             return (false, Models.RecordingState.Error, commitResult.AccessiblePath, err);
         }
 
-        string baseReason = string.IsNullOrWhiteSpace(failureMessage) ? "录制未正常完成。" : failureMessage;
-        if (string.IsNullOrWhiteSpace(tempFilePath))
+        string baseReason = failureMessage is null || string.IsNullOrWhiteSpace(failureMessage)
+            ? "录制未正常完成。"
+            : failureMessage;
+        if (tempFilePath is null || string.IsNullOrWhiteSpace(tempFilePath))
         {
             return (false, Models.RecordingState.Error, null, baseReason);
         }
@@ -463,7 +465,7 @@ public sealed class RecordingFileCommitter
             return (false, Models.RecordingState.Error, preserveResult.AccessiblePath, msg);
         }
 
-        string finalErr = string.IsNullOrWhiteSpace(preserveResult.ErrorMessage)
+        string finalErr = preserveResult.ErrorMessage is null || string.IsNullOrWhiteSpace(preserveResult.ErrorMessage)
             ? baseReason
             : $"{baseReason}；{preserveResult.ErrorMessage}";
         return (false, Models.RecordingState.Error, null, finalErr);

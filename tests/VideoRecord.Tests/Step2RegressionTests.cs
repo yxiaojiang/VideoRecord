@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Runtime.CompilerServices;
+using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using VideoRecord.App.Models;
@@ -84,7 +84,7 @@ internal static class Step2RegressionTests
         Assert(!statesA.Contains(RecordingState.Recording), "已失败会话绝不得发布 Recording 状态");
         Assert(factoryA.CreatedInstances[0].DisposeCallCount == 1, "应自动执行且仅执行 1 次后台 Dispose");
         Assert(!string.IsNullOrWhiteSpace(startA.AccessibleFilePath)
-            && startA.AccessibleFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && startA.AccessibleFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(startA.AccessibleFilePath), "非空产物应保留为 _incomplete");
 
         // 无需手动 StopAsync，可直接重试会话 #2。
@@ -197,7 +197,7 @@ internal static class Step2RegressionTests
             "重试释放因先前结果未知，绝不可误提交为成功");
         Assert(trackedStream.IsDisposed, "重试释放确认成功后，独占流应被关闭");
         Assert(!string.IsNullOrWhiteSpace(recoverStop.OutputFilePath)
-            && recoverStop.OutputFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && recoverStop.OutputFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(recoverStop.OutputFilePath), "恢复后应将非空产物保留为 _incomplete");
 
         // 恢复完成后允许开启新录制！
@@ -249,7 +249,7 @@ internal static class Step2RegressionTests
         Assert(!stop1.Succeeded && stop1.FinalState == RecordingState.Error,
             "Flush() 失败绝不可误提交为成功 Idle");
         Assert(!string.IsNullOrWhiteSpace(stop1.OutputFilePath)
-            && stop1.OutputFilePath.Contains("_incomplete", StringComparison.OrdinalIgnoreCase)
+            && stop1.OutputFilePath!.IndexOf("_incomplete", StringComparison.OrdinalIgnoreCase) >= 0
             && File.Exists(stop1.OutputFilePath), "Flush 失败后原生与流已释放，应保留为 _incomplete 而非正式 MP4");
 
         // 验证句柄已彻底关闭，可直接重命名或重试。
@@ -419,7 +419,7 @@ internal static class Step2RegressionTests
             $"启动结果应与本会话失败终态一致，实际：Succeeded={startRes.Succeeded}, SessionId={startRes.SessionId}, FinalState={startRes.FinalState}");
         Assert(service.CurrentState == RecordingState.Error, $"服务状态应为 Error，实际={service.CurrentState}");
         Assert(terminalRecorder.DisposeCallCount == 1, $"应仅收尾释放 1 次，实际={terminalRecorder.DisposeCallCount}");
-        Assert(observations.Count > 0 && observations[^1].State == RecordingState.Error,
+        Assert(observations.Count > 0 && observations[observations.Count - 1].State == RecordingState.Error,
             $"最后观察到的状态必须为 Error，不能被旧 Recording 覆盖，实际序列={string.Join(",", observations.Select(o => o.State))}");
         Assert(!observations.Any(o => o.State == RecordingState.Recording),
             $"旧 Recording 快照在 Error 之后执行时必须被过滤，实际序列={string.Join(",", observations.Select(o => o.State))}");
@@ -475,7 +475,7 @@ internal static class Step2RegressionTests
         {
             staleAction();
         }
-        Assert(liveObservations.Count == countBeforeReplay && liveObservations[^1] == (2, RecordingState.Recording),
+        Assert(liveObservations.Count == countBeforeReplay && liveObservations[liveObservations.Count - 1] == (2, RecordingState.Recording),
             "会话 #1 滞留快照绝不可在会话 #2 派发后被消费覆盖");
 
         var stop2 = await crossService.StopAsync();
@@ -489,7 +489,7 @@ internal static class Step2RegressionTests
             .GetNestedType("ScreenRecorderLibInstance", BindingFlags.NonPublic)!;
 
         // 跳过真实原生 Recorder 构造，复现真实适配器在原生 Dispose() 前发生异常且无法确认释放的场景。
-        var realAdapter = (IRecorderInstance)RuntimeHelpers.GetUninitializedObject(productionType);
+        var realAdapter = (IRecorderInstance)FormatterServices.GetUninitializedObject(productionType);
         var failingWrapper = new FakeRecorderInstance(
             onRecord: (recorder, _, _) =>
             {
@@ -625,7 +625,7 @@ internal static class Step2RegressionTests
         foreach (bool crossSession in new[] { false, true })
         {
             string dir = createCaseDir(crossSession ? "T26B_DirectTwoSubCrossSession" : "T26A_DirectTwoSubSameSession");
-            var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             using var letFirstComplete = new ManualResetEventSlim();
             var sub1Received = new ConcurrentQueue<(long SessionId, RecordingState State, long Version)>();
             var sub2Received = new ConcurrentQueue<(long SessionId, RecordingState State, long Version)>();
@@ -653,7 +653,7 @@ internal static class Step2RegressionTests
                 _ = service.CurrentSnapshot;
                 if (snap.SessionId == 1 && snap.State == RecordingState.Recording)
                 {
-                    firstEntered.TrySetResult();
+                    firstEntered.TrySetResult(true);
                     if (!letFirstComplete.Wait(TimeSpan.FromSeconds(5)))
                     {
                         throw new TimeoutException("等待主线程放行订阅者 1 超时");
@@ -701,18 +701,18 @@ internal static class Step2RegressionTests
 
             if (!crossSession)
             {
-                Assert(s2List.Length > 0 && s2List[^1].SessionId == 1 && s2List[^1].State == RecordingState.Error,
+                Assert(s2List.Length > 0 && s2List[s2List.Length - 1].SessionId == 1 && s2List[s2List.Length - 1].State == RecordingState.Error,
                     $"同会话订阅者 2 末尾应为 1:Error，实际={FormatSeq(s2List)}");
-                Assert(s1List.Length > 0 && s1List[^1].SessionId == 1 && s1List[^1].State == RecordingState.Error,
+                Assert(s1List.Length > 0 && s1List[s1List.Length - 1].SessionId == 1 && s1List[s1List.Length - 1].State == RecordingState.Error,
                     $"同会话订阅者 1 末尾应为 1:Error，实际={FormatSeq(s1List)}");
                 Assert(!s2List.Any(x => x.SessionId == 1 && x.State == RecordingState.Recording),
                     $"同会话订阅者 2 绝不可在 Error 之后收到旧 Recording，实际={FormatSeq(s2List)}");
             }
             else
             {
-                Assert(s2List.Length > 0 && s2List[^1].SessionId == 2 && s2List[^1].State == RecordingState.Recording,
+                Assert(s2List.Length > 0 && s2List[s2List.Length - 1].SessionId == 2 && s2List[s2List.Length - 1].State == RecordingState.Recording,
                     $"跨会话订阅者 2 末尾应为 2:Recording，实际={FormatSeq(s2List)}");
-                Assert(s1List.Length > 0 && s1List[^1].SessionId == 2 && s1List[^1].State == RecordingState.Recording,
+                Assert(s1List.Length > 0 && s1List[s1List.Length - 1].SessionId == 2 && s1List[s1List.Length - 1].State == RecordingState.Recording,
                     $"跨会话订阅者 1 末尾应为 2:Recording，实际={FormatSeq(s1List)}");
                 Assert(!s2List.Any(x => x.SessionId == 1 && x.State == RecordingState.Recording),
                     $"跨会话订阅者 2 绝不可在会话 #2 之后收到会话 #1 的旧 Recording，实际={FormatSeq(s2List)}");
@@ -772,7 +772,9 @@ internal static class Step2RegressionTests
             Assert(start1.Succeeded && stop1.Succeeded, "会话 #1 应正常启停");
 
             var queuedBeforeSwitch = queue.ToArray();
-            queue.Clear();
+            while (queue.TryDequeue(out _))
+            {
+            }
 
             // 退订旧订阅者，再重订同一处理程序或替换为不同处理程序。
             service.StateChanged -= firstSub;
@@ -798,7 +800,7 @@ internal static class Step2RegressionTests
 
             Assert(observedAfterSwitch.Count >= 2
                 && observedAfterSwitch.All(x => x.SessionId == 2)
-                && observedAfterSwitch[^1].State == RecordingState.Recording,
+                && observedAfterSwitch[observedAfterSwitch.Count - 1].State == RecordingState.Recording,
                 $"会话 #2 队列派发后应仅收到会话 #2 快照，实际={FormatSeq(observedAfterSwitch.ToArray())}");
             AssertStrictlyMonotonic(observedAfterSwitch.ToArray(), $"T27(sameHandler={sameHandlerResubscribe})");
 
@@ -871,7 +873,8 @@ internal static class Step2RegressionTests
     private static string ComputeSha256(string filePath)
     {
         using var stream = File.OpenRead(filePath);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        using var sha256 = SHA256.Create();
+        return BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", string.Empty);
     }
 
     /// <summary>

@@ -223,12 +223,19 @@
         </Border>
 
         <!-- 环境摘要 -->
-        <TextBlock x:Name="EnvInfoText"
-                   Grid.Row="3"
-                   Margin="2,0,2,8"
-                   TextWrapping="Wrap"
-                   FontSize="11.5"
-                   Foreground="#6B7280" />
+        <DockPanel Grid.Row="3" Margin="2,0,2,8">
+            <Button DockPanel.Dock="Right"
+                    Margin="8,0,0,0"
+                    Padding="8,2"
+                    VerticalAlignment="Top"
+                    AutomationProperties.AutomationId="LicenseButton"
+                    Content="许可信息"
+                    Click="LicenseButton_Click" />
+            <TextBlock x:Name="EnvInfoText"
+                       TextWrapping="Wrap"
+                       FontSize="11.5"
+                       Foreground="#6B7280" />
+        </DockPanel>
 
         <!-- 高对比度测试画面画布（仅自动化实录探针模式显示） -->
         <Border x:Name="MotionCanvasBorder"

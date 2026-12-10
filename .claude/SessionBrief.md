@@ -1,17 +1,22 @@
 # SessionBrief — VideoRecord
 
 - **更新日期**　2026-12-10
-- **当前目标**　`VR-PKG-001`（轻量化单文件版本，`Review Tier: L1 轻量级`）已在 `PlanDocs` 完成第 3 轮独立终审（`CONVERGED (L1)`）并由用户采纳归档；`main` 分支已打标签 `v1.0.0` 保留 `.NET 10` MVP 基线，当前工作分支为 `lightweight-version`，准备按四步计划启动开发。 [轻量化开发计划](../docs/LightweightPlan.md) · [采纳决定](../PlanDocs/DECISIONS.md) · [当前活跃计划](Plan.md)
+- **当前状态**　`VR-PKG-001` 轻量化单文件版本在 `lightweight-version` 分支完成四步实施并通过 L1 独立审核，状态为 `APPROVED`，P0/P1/P2 均为零。审核工作树以计划采纳提交 `bfd3b5a` 为基线。当前没有活跃计划，已完成事项移入计划归档。 [当前计划](Plan.md) · [计划归档](Plan-archive.md) · [审核状态](../CRDocs/STATUS.md) · [实施记录](../CRDocs/IMPLEMENTATION.md)
 
-## 基线现状（v1.0.0 / main）
+## 产品与构建基线
 
-`VR-CORE-001` 首期 MVP 已完成开发、实录验证与打包交付（`main` 标签 `v1.0.0`，提交 `a733f9cf`）。当前基线为 `.NET 10` WPF x64 应用，固定 `ScreenRecorderLib 7.0.1`，默认采用 `WindowsGraphicsCapture` 录制主屏与系统默认播放端点回环音频（不含麦克风），输出 H.264 / AAC 分段 MP4（30 FPS CFR，默认开启硬编）。状态机、同目录无覆盖原子提交、关窗/停录共享收尾均已通过 `41/41` 默认回归与 `42/42` 含实录回归。单文件自包含 EXE（`publish/VideoRecord-SingleFile/VideoRecord.App.exe`）体积为 62.30 MiB（`65,330,363` 字节），其中约 60 MB 为自包含 `.NET 10` 运行时与 WPF 框架。 [录制模块](contexts/recording.md)
+`main` 和 `v1.0.0` 仍指向 `a733f9cf` 的 .NET 10 MVP。轻量分支将应用与测试迁到 `net48` x64 WPF，固定 SDK `10.0.404`、C# `12.0`、Framework 参考包 `1.0.3` 及 `ScreenRecorderLib 7.0.1`。常规解决方案构建继续提供目录版。轻量发布使用应用工程的 `PublishLightweight` 目标及 `LightweightPackage=true` 属性，交付位置为 `publish/VideoRecord-Lightweight/VideoRecord.App.exe`。实际只有该 EXE，长度 `1,291,264` 字节，远低于严格的 `10,000,000` 字节门槛。比较过原样和 GZip 两种实际产物，采用原样资源以简化启动，原始 MIT 许可可从界面查看。
 
-## 本阶段方案与核心约束（VR-PKG-001 / L1 轻量级）
+## 已验证的运行契约
 
-- **目标与路线**：在 `lightweight-version` 分支将 `VideoRecord.App` 与 `VideoRecord.Tests` 迁移至 `net48`（.NET Framework 4.8 WPF，x64），锁定 `.NET SDK 10.0.404`、`Microsoft.NETFramework.ReferenceAssemblies.net48 1.0.3`（`PrivateAssets="all"`）与 `<LangVersion>12.0</LangVersion>`，沿用 `ScreenRecorderLib 7.0.1`（底层本身基于 `.NETFramework,Version=v4.8` 编译）。最终白名单交付单一 `publish/VideoRecord-Lightweight/VideoRecord.App.exe`，严格满足十进制 `Length < 10,000,000` 字节，无伴随 `.dll`/`.pdb`/`.xml`/`.json`/`.exe.config`。
-- **关键技术落点**：
-  1. 自定义 `[STAThread]` 入口先注册 `AssemblyResolve`（显式允许 `RequestingAssembly == null`），经禁止内联方法启动 WPF；缓存落盘 `%LOCALAPPDATA%\VideoRecord\runtime\x64\<64位SHA-256>\ScreenRecorderLib.dll`（不可用回退 `%TEMP%`）；坏缓存先关闭读句柄再以 `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING)` 原子替换，按 `VR-PKG-001-R3-01` 确认替换成功并对新目标二次完成完整 SHA-256 校验后再 `LoadFrom`。
-  2. 以零第三方依赖的 Windows 原生 COM `IFileOpenDialog`（`FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM`、`GetResult` + `SIGDN_FILESYSPATH`）替代 `.NET 8` 新增的 `OpenFolderDialog`；嵌入 `app.manifest` 声明 `PerMonitorV2` 并以 `AreDpiAwarenessContextsEqual` 验收；在主界面内置「许可信息」弹窗查阅 `ScreenRecorderLib` MIT 原文。
-  3. 协作规则已升级为 `L1 轻量级 / L2 中等级 / L3 高级` 三段式审核制度（`PlanDocs` 与 `CRDocs` 均已更新）。本项目按 **`L1 轻量级`** 执行，不追求极端安全攻防（目录 ACL 遍历、重解析点、跨会话锁、DLL 路径对抗、强杀注入矩阵）。
-- **未决假设与延期项**：原始 `.NET Framework 4.8`（非 4.8.1）、无 `.NET 10` 纯净主机、Win10 1903、Win11 x64 与缺 VC++ / Media Feature Pack 负例环境保留为未决假设；既有 `DEF-001` 至 `DEF-004` 继续见 [延期清单](../CRDocs/DEFERRED.md)。
+- 可行性探针在独立空目录无配置文件启动，生成的 BAML 确实渲染了窗口。实际静态绑定出现空请求方，解析回调正常加载缓存中的 x64 录制库。产品入口先注册解析回调，再经禁止内联的入口启动 WPF。缓存按完整 SHA-256 隔离在用户本地数据目录，必要时可回退临时目录。有效缓存热启动直接复用。缓存损坏时先关闭读写句柄，再原子替换目标，成功并复算完整 SHA-256 后才加载。无效文件的原子替换及二次校验已按 `VR-PKG-001-R3-01` 实施，真实同长度损坏文件已修复并验证实际加载路径。
+- 目录版保留主屏录制、仅默认系统播放端点回环、两参数不覆盖提交、关窗与按钮停录共享收尾。换用原生目录选择后，实际主窗验过取消、重开、中文路径及失效初始路径回退。Windows API 断言主窗为每显示器 DPI 感知第二版，该机为 120 DPI。解决方案发布构建零警告、零错误，默认回归 `41/41`，含实录回归 `42/42`。
+- 发布 EXE 从三个全新空目录实录。硬编 15 秒样本按钮停录，硬编 5 分钟样本录制中关窗，另用探针完成 12 秒软编。三条原片均严格解码通过，物理分辨率 1920×1080，四边定位色和 30 FPS 帧间隔满足门槛。15 秒首尾偏差 `+57.6/+34.2 ms`，5 分钟 `+50.8/+60.8 ms`。系统音可辨识，无播放近静音，活动麦克风同期参考期间产品回环录轨未检出串音。正常退出无残留，原片实际可改名和删除。 [录制模块](contexts/recording.md)
+
+## 审核结果与证据边界
+
+独立审核重建并复跑默认和含实录回归，复核三条原片的解码、帧率、四边画面及音频。审核另从全新目录直接运行送审 EXE 完成一条软编实录，并验证输出路径被普通文件占据时退出失败。`VR-PKG-001-R3-01` 已关闭。隔离缓存复测覆盖冷启动、热复用、同长度坏缓存修复。坏文件被不允许删除的读句柄占用时，替换失败且临时文件清理完成。解除占用后，缓存恢复为包内完整摘要。 [独立审核](../CRDocs/REVIEW.md)
+
+送审 EXE 的 SHA-256 为 `EB291F4DEBA006AD8E99EC017554D18BEED3A3306AAEAB0ACC2127A1FBCAEF0D`。收口时逐文件核对当前源码及工程文件与审核快照一致，并核对三条原片和各自运行副本摘要。实测日志在 Git 忽略的 `artifacts/`，与原片和发布目录一同保留在本机。工作树和暂存区均通过空白检查，`MainViewModel.cs` 为 1006 行，触发 1000 行维护预警，全工程低于 1500 行硬上限。 [交付 EXE](../publish/VideoRecord-Lightweight/VideoRecord.App.exe) · [原片摘要](../artifacts/vr-pkg-001-review-r1/media.log)
+
+实机证据来自 Windows 10 Pro 22H2 x64 和 Framework 4.8.1。原始 Framework 4.8、未安装 .NET 10 的纯净主机、Windows 10 1903、Windows 11 x64、缺少 VC++ 或媒体组件、产品临时目录回退仍待实机验证。既有 `DEF-001` 至 `DEF-004` 保留原验收条件，包括无默认播放端点、双播放端点切换、Windows 11 兼容性及录制终态横幅优先级。 [延期清单](../CRDocs/DEFERRED.md)

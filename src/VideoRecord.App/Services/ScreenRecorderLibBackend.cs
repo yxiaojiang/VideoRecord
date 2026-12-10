@@ -15,7 +15,10 @@ public sealed class ScreenRecorderLibBackendFactory : IRecorderBackendFactory
     /// <inheritdoc />
     public ResolvedCaptureDevices ValidateAndResolveDevices(RecordingConfig config)
     {
-        ArgumentNullException.ThrowIfNull(config);
+        if (config is null)
+        {
+            throw new ArgumentNullException(nameof(config));
+        }
 
         var mainMonitor = DisplayRecordingSource.MainMonitor
             ?? throw new InvalidOperationException("未检测到主显示器（DisplayRecordingSource.MainMonitor 为空），已中止启动。");
@@ -36,7 +39,10 @@ public sealed class ScreenRecorderLibBackendFactory : IRecorderBackendFactory
     /// <inheritdoc />
     public IRecorderInstance CreateRecorder(RecordingConfig config, string? nativeLogPath = null)
     {
-        ArgumentNullException.ThrowIfNull(config);
+        if (config is null)
+        {
+            throw new ArgumentNullException(nameof(config));
+        }
 
         // 每次创建 Recorder 时重新解析主屏与默认播放端点，录制过程中不跟随系统默认设备切换。
         var mainMonitor = DisplayRecordingSource.MainMonitor

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
-using Microsoft.Win32;
+using System.Windows.Interop;
 
 namespace VideoRecord.App.ViewModels;
 
@@ -132,7 +132,7 @@ internal sealed class WpfUiTimer : IUiTimer
 /// <summary>
 /// 基于 WPF 主窗口的平台交互宿主实现。
 /// 职责：实现目录选择对话框、资源管理器打开、强退确认弹窗、非重入正常关窗与确认后强退。
-/// 依赖：依赖 WPF Window、OpenFolderDialog、MessageBox 与 Process。
+/// 依赖：依赖 WPF Window、Windows 原生目录对话框、MessageBox 与 Process。
 /// 生命周期边界：随 MainWindow 创建与销毁。
 /// </summary>
 internal sealed class WpfWindowInteractionHost : IWindowInteractionHost
@@ -160,19 +160,8 @@ internal sealed class WpfWindowInteractionHost : IWindowInteractionHost
     /// <inheritdoc />
     public string? PickFolder(string initialDirectory)
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "选择录像保存目录",
-            Multiselect = false
-        };
-
-        // 严格遵守 S3-05：此处不在 UI 线程同步调用 Directory.Exists，由调用方在后台探测有效后再传入。
-        if (!string.IsNullOrWhiteSpace(initialDirectory))
-        {
-            dialog.InitialDirectory = initialDirectory;
-        }
-
-        return dialog.ShowDialog(_owner) == true ? dialog.FolderName : null;
+        _owner.Dispatcher.VerifyAccess();
+        return WindowsFolderDialog.Show(new WindowInteropHelper(_owner).Handle, initialDirectory);
     }
 
     /// <inheritdoc />

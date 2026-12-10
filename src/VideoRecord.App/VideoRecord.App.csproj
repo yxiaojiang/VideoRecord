@@ -2,20 +2,59 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <Platforms>x64</Platforms>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <PlatformTarget>x64</PlatformTarget>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(LightweightPackage)' == 'true'">
+    <StartupObject>VideoRecord.App.Program</StartupObject>
+    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\Lightweight\</IntermediateOutputPath>
+    <OutputPath>bin\$(Platform)\$(Configuration)\Lightweight\</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ScreenRecorderLib" Version="7.0.1" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="ScreenRecorderLib" Version="7.0.1" GeneratePathProperty="true" />
     <InternalsVisibleTo Include="VideoRecord.Tests" />
+    <EmbeddedResource Include="$(PkgScreenRecorderLib)\LICENSE" LogicalName="VideoRecord.ScreenRecorderLib.LICENSE" />
+    <Compile Remove="Program.cs" Condition="'$(LightweightPackage)' != 'true'" />
   </ItemGroup>
+
+  <Target Name="PrepareLightweightResources" BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="ResolveAssemblyReferences" Condition="'$(LightweightPackage)' == 'true'">
+    <ItemGroup>
+      <_RecorderLibrary Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'ScreenRecorderLib'" />
+    </ItemGroup>
+    <Error Condition="'$(Platform)' != 'x64' Or '@(_RecorderLibrary->Count())' != '1'"
+           Text="轻量化构建必须解析到唯一的 x64 ScreenRecorderLib 引用。" />
+    <GetFileHash Files="@(_RecorderLibrary)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_RecorderSha256" />
+    </GetFileHash>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)RecorderPayloadHash.g.cs" Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Lines="namespace VideoRecord.App { internal static class RecorderPayloadHash { internal const string Sha256 = &quot;$(_RecorderSha256)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)RecorderPayloadHash.g.cs" />
+      <EmbeddedResource Include="@(_RecorderLibrary)" LogicalName="VideoRecord.ScreenRecorderLib.dll" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PublishLightweight" DependsOnTargets="Build">
+    <Error Condition="'$(LightweightPackage)' != 'true'" Text="单文件发布需要启用 LightweightPackage。" />
+    <PropertyGroup>
+      <_LightweightPublishDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\publish\VideoRecord-Lightweight'))</_LightweightPublishDirectory>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_LightweightPublishDirectory)" />
+    <MakeDir Directories="$(_LightweightPublishDirectory)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(_LightweightPublishDirectory)\VideoRecord.App.exe" />
+  </Target>
 
 </Project>
