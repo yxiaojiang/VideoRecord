@@ -73,6 +73,8 @@ public partial class MainWindow : Window
     private readonly StringBuilder _logBuffer = new();
     private readonly DispatcherTimer _motionTimer;
     private readonly Stopwatch _runClock = new();
+    private DesktopIntegration? _desktopIntegration;
+    private bool _trayExitRequested;
 
     private MediaPlayer? _testAudioPlayer;
     private string? _tempWavPath;
@@ -116,7 +118,7 @@ public partial class MainWindow : Window
 
         IWindowInteractionHost host = interactionHost ?? new WpfWindowInteractionHost(
             this,
-            FlushManualLogIfConfigured,
+            PrepareForForcedExit,
             confirmForceExitOverride);
         IUiTimer uiTimer = durationTimer ?? new WpfUiTimer(Dispatcher, TimeSpan.FromMilliseconds(200));
         string? initialDir = _probeOptions?.Config.OutputDirectory ?? manualOutputDir;
@@ -139,12 +141,14 @@ public partial class MainWindow : Window
         {
             Title = "VideoRecord - 自动化实录探针";
             MotionCanvasBorder.Visibility = Visibility.Visible;
+            MainContentRow.Height = GridLength.Auto;
             CanvasRow.Height = new GridLength(1, GridUnitType.Star);
             Topmost = true;
             WindowState = WindowState.Maximized;
         }
 
         Loaded += MainWindow_Loaded;
+        StateChanged += MainWindow_StateChanged;
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
     }
@@ -193,6 +197,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_desktopIntegration is not null && !_trayExitRequested && !ViewModel.IsDeferredCloseApproved)
+        {
+            e.Cancel = true;
+            // WPF 正在派发 Closing 时禁止切换可见性。退出请求在派发前到达时由关闭路径优先处理。
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_desktopIntegration is not null && !ViewModel.IsClosingPending)
+                {
+                    Hide();
+                }
+            }));
+            return;
+        }
+
         bool allowClose = ViewModel.HandleWindowClosing();
         if (!allowClose)
         {
@@ -202,6 +220,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        ReleaseDesktopIntegration();
         _motionTimer.Stop();
         _motionTimer.Tick -= MotionTimer_Tick;
         CleanupTestAudio();
@@ -225,7 +244,75 @@ public partial class MainWindow : Window
             $"默认回环端点={defaultLoopback?.DeviceName ?? "<null>"} (ID={defaultLoopback?.ID ?? "<null>"})");
     }
 
-    private async void StartButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// 主窗口可用后创建托盘和全局快捷键。探针与直接构造窗口的受控测试沿用原关窗入口。
+    /// </summary>
+    internal void EnableDesktopIntegration()
+    {
+        try
+        {
+            _desktopIntegration = new DesktopIntegration(this, ToggleRecordingFromShortcut, CloseFromTray);
+            if (!_desktopIntegration.ShortcutAvailable)
+            {
+                AppendLog("[界面] 无法注册 Ctrl+R+C，全局快捷键不可用。");
+            }
+        }
+        catch (Win32Exception ex)
+        {
+            AppendLog($"[界面] 托盘初始化失败，保留普通关窗操作。{ex.Message}");
+        }
+    }
+
+    private void CloseFromTray()
+    {
+        if (_desktopIntegration is null)
+        {
+            return;
+        }
+
+        _trayExitRequested = true;
+        try
+        {
+            Close();
+        }
+        finally
+        {
+            _trayExitRequested = false;
+        }
+    }
+
+    private void ReleaseDesktopIntegration()
+    {
+        _desktopIntegration?.Dispose();
+        _desktopIntegration = null;
+    }
+
+    private void PrepareForForcedExit()
+    {
+        ReleaseDesktopIntegration();
+        FlushManualLogIfConfigured();
+    }
+
+    private async void ToggleRecordingFromShortcut()
+    {
+        if (_desktopIntegration is null || _trayExitRequested)
+        {
+            return;
+        }
+
+        if (ViewModel.CanStop)
+        {
+            await StopRecordingFromUiAsync();
+        }
+        else if (ViewModel.CanStart)
+        {
+            await StartRecordingFromUiAsync();
+        }
+    }
+
+    private async void StartButton_Click(object sender, RoutedEventArgs e) => await StartRecordingFromUiAsync();
+
+    private async Task StartRecordingFromUiAsync()
     {
         string? nativeLogPath = string.IsNullOrWhiteSpace(_manualLogPath)
             ? null
@@ -234,7 +321,9 @@ public partial class MainWindow : Window
         FlushManualLogIfConfigured();
     }
 
-    private async void StopButton_Click(object sender, RoutedEventArgs e)
+    private async void StopButton_Click(object sender, RoutedEventArgs e) => await StopRecordingFromUiAsync();
+
+    private async Task StopRecordingFromUiAsync()
     {
         await ViewModel.StopRecordingAsync();
         FlushManualLogIfConfigured();
@@ -261,6 +350,127 @@ public partial class MainWindow : Window
             ?? throw new InvalidDataException("缺少 ScreenRecorderLib 许可资源。");
         using var reader = new StreamReader(license);
         MessageBox.Show(this, reader.ReadToEnd(), "ScreenRecorderLib MIT 许可", MessageBoxButton.OK);
+    }
+
+    private const double LogDrawerHeightDelta = 195.0;
+    private const double CollapsedMinWindowHeight = 350.0;
+    private const double ExpandedMinWindowHeight = 480.0;
+    // 记录当前普通窗口高度（含最大化/最小化时的还原高度）中，已叠加的日志抽屉展开高度增量。
+    private double _appliedLogExpandDelta;
+
+    /// <summary>
+    /// 窗口状态切换回普通窗口时，补做跨最大化/最小化期间延迟的日志抽屉窗高同步。
+    /// </summary>
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+        if (_probeOptions is not null || !IsLoaded || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        // StateChanged 同步触发时 WPF 布局可能尚未把 ActualHeight 从最大化尺寸刷新回还原尺寸，
+        // 在 Loaded 优先级（低于 Render）回调中读取已还原的普通窗尺寸，避免误读最大化高度。
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (_probeOptions is null && IsLoaded && WindowState == WindowState.Normal)
+            {
+                SyncNormalWindowHeightForLogDrawer();
+            }
+        }));
+    }
+
+    /// <summary>
+    /// 展开运行日志抽屉时分配剩余网格高度，并在普通交互窗口下同步增高与最小高度约束。
+    /// </summary>
+    private void LogToggleButton_Checked(object sender, RoutedEventArgs e)
+    {
+        MainContentRow.Height = GridLength.Auto;
+        MainScrollViewer.MaxHeight = 310.0;
+        LogRow.Height = new GridLength(1, GridUnitType.Star);
+
+        if (_probeOptions is not null || !IsLoaded)
+        {
+            return;
+        }
+
+        // 非普通窗口（如最大化）下不提前抬高 MinHeight 或修改 Height，并保留 _appliedLogExpandDelta 原值；
+        // 待窗口还原回 Normal 时由 StateChanged 统一补做展开增高，避免还原前篡改基准高度。
+        if (WindowState == WindowState.Normal)
+        {
+            SyncNormalWindowHeightForLogDrawer();
+        }
+    }
+
+    /// <summary>
+    /// 收起运行日志抽屉时恢复网格与最小高度约束；普通窗口立即撤销已应用的展开增量，
+    /// 非普通窗口保留待撤销增量直至还原回普通窗口时再扣除。
+    /// </summary>
+    private void LogToggleButton_Unchecked(object sender, RoutedEventArgs e)
+    {
+        MainScrollViewer.MaxHeight = double.PositiveInfinity;
+        LogRow.Height = GridLength.Auto;
+        if (_probeOptions is null)
+        {
+            MainContentRow.Height = new GridLength(1, GridUnitType.Star);
+        }
+
+        if (_probeOptions is not null)
+        {
+            return;
+        }
+
+        // 放宽最小高度限制不会拉大窗口，可在任意窗口状态下立即恢复折叠最小高度。
+        MinHeight = CollapsedMinWindowHeight;
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.Normal)
+        {
+            SyncNormalWindowHeightForLogDrawer();
+        }
+    }
+
+    /// <summary>
+    /// 按当前日志抽屉开关状态与已记录的展开增量，对齐普通交互窗口的高度与最小高度约束。
+    /// </summary>
+    private void SyncNormalWindowHeightForLogDrawer()
+    {
+        bool isExpanded = LogToggleButton.IsChecked == true;
+        double currentHeight = ActualHeight > 0 ? ActualHeight : Height;
+
+        if (isExpanded)
+        {
+            if (_appliedLogExpandDelta <= 0)
+            {
+                double maxHeight = Math.Max(currentHeight, Math.Max(ExpandedMinWindowHeight, SystemParameters.WorkArea.Height - 40));
+                double targetHeight = Math.Min(maxHeight, currentHeight + LogDrawerHeightDelta);
+                double finalHeight = Math.Max(ExpandedMinWindowHeight, targetHeight);
+
+                MinHeight = ExpandedMinWindowHeight;
+                Height = finalHeight;
+                _appliedLogExpandDelta = Math.Max(0, finalHeight - currentHeight);
+            }
+            else
+            {
+                MinHeight = ExpandedMinWindowHeight;
+                if (currentHeight < ExpandedMinWindowHeight)
+                {
+                    Height = ExpandedMinWindowHeight;
+                }
+            }
+        }
+        else
+        {
+            MinHeight = CollapsedMinWindowHeight;
+            if (_appliedLogExpandDelta > 0)
+            {
+                double deltaToRevert = _appliedLogExpandDelta;
+                _appliedLogExpandDelta = 0;
+                Height = Math.Max(CollapsedMinWindowHeight, currentHeight - deltaToRevert);
+            }
+        }
     }
 
     // -------------------------------------------------------------------------

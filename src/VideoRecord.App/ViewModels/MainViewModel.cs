@@ -47,6 +47,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isForceExitDialogOpen;
     private bool _cleanupCompletedWhileDialogOpen;
     private bool _allowCloseAfterCleanup;
+
+    /// <summary>当前窗口是否已获准执行停录后排队的真实关闭。</summary>
+    internal bool IsDeferredCloseApproved => _allowCloseAfterCleanup;
     private bool _forceExitRequested;
     private bool _disposed;
 

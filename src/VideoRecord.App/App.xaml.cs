@@ -37,6 +37,10 @@ public partial class App : Application
         var window = new MainWindow(probe, manualLogPath, manualOutputDir);
         MainWindow = window;
         window.Show();
+        if (probe is null)
+        {
+            window.EnableDesktopIntegration();
+        }
     }
 
     private static string? GetArgValue(string[] args, string key)

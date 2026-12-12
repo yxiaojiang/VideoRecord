@@ -1,4 +1,3 @@
 # 当前活跃计划（VideoRecord）
 
-- **活跃任务**　无。
-- **最近收口**　`VR-PKG-001` 已通过 L1 独立审核并归档。 [审核状态](../CRDocs/STATUS.md) · [计划归档](Plan-archive.md)
+- 当前无活跃实施事项。`VR-UI-001` 与同工作树的 `VR-DESKTOP-001` 已通过第 3 轮独立审核。 [审核状态](../CRDocs/STATUS.md) · [已完成计划](Plan-archive.md)

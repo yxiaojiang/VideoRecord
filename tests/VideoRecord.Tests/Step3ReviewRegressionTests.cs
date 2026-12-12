@@ -28,7 +28,8 @@ internal static class Step3ReviewRegressionTests
     [
         ("T40_S3_02_RealWpfQueuedClose_BlocksNewStartAndReverifiesSessionBeforeClosing", T40_S3_02_RealWpfQueuedClose_BlocksNewStartAndReverifiesSessionBeforeClosing),
         ("T41_S3_04_LateSameSessionStartAndStopResults_AfterRetryRelease_KeepClearedPathAndCurrentError", T41_S3_04_LateSameSessionStartAndStopResults_AfterRetryRelease_KeepClearedPathAndCurrentError),
-        ("T42_S3_06_LateFileLocationFallback_DoesNotOverwriteActiveClosing15sNotice", T42_S3_06_LateFileLocationFallback_DoesNotOverwriteActiveClosing15sNotice)
+        ("T42_S3_06_LateFileLocationFallback_DoesNotOverwriteActiveClosing15sNotice", T42_S3_06_LateFileLocationFallback_DoesNotOverwriteActiveClosing15sNotice),
+        ("T43_VR_UI_001_LogDrawerHeightAndMaximizeRoundTrip_RestoresSymmetricHeightAndVisibleLogBox", T43_VR_UI_001_LogDrawerHeightAndMaximizeRoundTrip_RestoresSymmetricHeightAndVisibleLogBox)
     ];
 
     /// <summary>
@@ -379,6 +380,113 @@ internal static class Step3ReviewRegressionTests
             }
 
             await WaitUntilAsync(() => host.RequestWindowCloseCount == 1, TimeSpan.FromSeconds(5), "会话 2 收口后应自动请求关窗");
+        });
+    }
+
+    /// <summary>
+    /// VR-UI-001-R1-01 真实 WPF 回归：覆盖默认普通窗、近工作区上限普通窗、
+    /// 普通窗展开→最大化→收起→还原，以及最小窗高→最大化→展开→还原→收起四条路径，
+    /// 验证窗高对称还原与展开态还原后 LogBox 保持可读可视高度。
+    /// </summary>
+    private static async Task T43_VR_UI_001_LogDrawerHeightAndMaximizeRoundTrip_RestoresSymmetricHeightAndVisibleLogBox(Func<string, string> createCaseDir)
+    {
+        string dir = createCaseDir("T43_VR_UI_001_LogDrawer");
+        await RunOnStaWpfAsync(async dispatcher =>
+        {
+            var factory = new FakeRecorderBackendFactory();
+            var service = new ScreenRecordingService(
+                backendFactory: factory,
+                options: new ScreenRecordingServiceOptions
+                {
+                    EventDispatcher = action => dispatcher.BeginInvoke(action)
+                });
+
+            var window = new MainWindow(
+                manualOutputDir: dir,
+                recordingService: service)
+            {
+                ShowActivated = false,
+                ShowInTaskbar = false,
+                Left = 40,
+                Top = 40
+            };
+
+            try
+            {
+                window.Show();
+                await WaitUntilAsync(() => window.IsLoaded && window.ActualHeight > 0, TimeSpan.FromSeconds(5), "等待 MainWindow 加载完成");
+
+                var toggle = (System.Windows.Controls.Primitives.ToggleButton)window.FindName("LogToggleButton");
+                var logBox = (TextBox)window.FindName("LogBox");
+                Assert(toggle is not null && logBox is not null, "应能定位 LogToggleButton 与 LogBox");
+
+                static async Task SettleUiAsync() => await Task.Delay(80);
+                static bool ApproxEqual(double a, double b) => Math.Abs(a - b) <= 2.0;
+
+                // 路径 1：默认普通窗（400 DIP）展开 → 收起对称还原。
+                double defaultHeight = window.ActualHeight;
+                toggle!.IsChecked = true;
+                await SettleUiAsync();
+                double expandedDefaultHeight = window.ActualHeight;
+                Assert(expandedDefaultHeight > defaultHeight + 100, $"默认窗展开应增高：before={defaultHeight}, after={expandedDefaultHeight}");
+                Assert(logBox!.ActualHeight >= 60, $"默认窗展开后 LogBox 应可见可读：ActualHeight={logBox.ActualHeight}");
+
+                toggle.IsChecked = false;
+                await SettleUiAsync();
+                Assert(ApproxEqual(window.ActualHeight, defaultHeight), $"默认窗收起应对称还原：expected={defaultHeight}, actual={window.ActualHeight}");
+
+                // 路径 2：近工作区上限普通窗展开 → 收起对称还原。
+                double nearMaxBase = Math.Max(520.0, SystemParameters.WorkArea.Height - 100.0);
+                window.Height = nearMaxBase;
+                await SettleUiAsync();
+                double actualNearMaxBase = window.ActualHeight;
+
+                toggle.IsChecked = true;
+                await SettleUiAsync();
+                toggle.IsChecked = false;
+                await SettleUiAsync();
+                Assert(ApproxEqual(window.ActualHeight, actualNearMaxBase),
+                    $"近工作区上限普通窗收起应对称还原：expected={actualNearMaxBase}, actual={window.ActualHeight}");
+
+                // 路径 3（反向最大化）：默认窗展开 → 最大化 → 最大化时收起 → 还原，应恢复展开前高度。
+                window.Height = defaultHeight;
+                await SettleUiAsync();
+                double reverseBase = window.ActualHeight;
+
+                toggle.IsChecked = true;
+                await SettleUiAsync();
+                window.WindowState = WindowState.Maximized;
+                await SettleUiAsync();
+                toggle.IsChecked = false;
+                await SettleUiAsync();
+                window.WindowState = WindowState.Normal;
+                await WaitUntilAsync(() => window.WindowState == WindowState.Normal && ApproxEqual(window.ActualHeight, reverseBase),
+                    TimeSpan.FromSeconds(3),
+                    $"普通窗展开后最大化收起再还原应恢复展开前高度（expected={reverseBase}, actual={window.ActualHeight}）");
+
+                // 路径 4（正向最小窗最大化）：最小窗高（350 DIP）→ 最大化 → 最大化时展开 → 还原（LogBox 必须可读）→ 收起恢复最小窗高。
+                window.Height = 350.0;
+                await SettleUiAsync();
+                double minBase = window.ActualHeight;
+
+                window.WindowState = WindowState.Maximized;
+                await SettleUiAsync();
+                toggle.IsChecked = true;
+                await SettleUiAsync();
+                window.WindowState = WindowState.Normal;
+                await WaitUntilAsync(() => window.WindowState == WindowState.Normal && logBox.ActualHeight >= 60,
+                    TimeSpan.FromSeconds(3),
+                    $"最小窗高最大化展开后还原应保有可读日志区（Height={window.ActualHeight}, LogBox={logBox.ActualHeight}）");
+
+                toggle.IsChecked = false;
+                await SettleUiAsync();
+                Assert(ApproxEqual(window.ActualHeight, minBase),
+                    $"最小窗高展开还原后再收起应恢复原最小窗高：expected={minBase}, actual={window.ActualHeight}");
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 

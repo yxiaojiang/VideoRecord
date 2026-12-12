@@ -17,3 +17,12 @@
 - 按 `L1 轻量级` 约定，目录 ACL 遍历、重解析点校验、跨会话内核锁、DLL 搜索路径对抗与双进程强杀时点注入不列为本次必验条件。
 - 未决假设包括原始 `.NET Framework 4.8`（非 4.8.1）、无 `.NET 10` 桌面运行时纯净主机、Windows 10 1903、Windows 11 x64 以及缺 x64 VC++ / Media Feature Pack 负例环境；既有 `DEF-001` 至 `DEF-004` 继续按延期清单跟踪。
 - 定稿 [轻量化开发计划](../docs/LightweightPlan.md) · [第 3 轮提案](VR-PKG-001/R3-PROPOSAL.md) · [第 3 轮终审](VR-PKG-001/R3-REVIEW.md) · [收口状态](VR-PKG-001/R3-STATUS.md)。
+
+## 2026-12-10　VR-DESKTOP-001（L1 轻量级）
+
+- 用户要求直接实现轻量版图标、关闭到托盘、托盘菜单退出与 `Ctrl+R+C` 切换录制。先集成内嵌多尺寸图标，再接入托盘和快捷键，保留既有录制收尾，通过本机实测后提交 CRDocs 独立审核。 [实施方案](VR-DESKTOP-001/R1-PROPOSAL.md) · [代码审核状态](../CRDocs/STATUS.md)
+- 2026-12-12 用户选定 A「极简取景」，用于窗口左上角、应用状态区、Windows 任务栏、托盘和 EXE。 [选定图标](../src/VideoRecord.App/Assets/VideoRecord.ico) · [实测记录](../CRDocs/IMPLEMENTATION.md)
+
+## 2026-12-12　VR-UI-001（L1 轻量级）
+
+- 用户在 6 套方案中选定「微光磨砂（Fluent Glass）」风格并要求按规则进入正式方案与代码实施。采用纯原生 XAML 资源字典（`Themes/FluentGlassTheme.xaml`）集中维护微光背景、半透明磨砂卡片、定制按钮/徽章/路径框模板与默认折叠的运行日志抽屉，保留原生窗口标题栏、所有既有 `AutomationId`、`Assets/VideoRecord.ico` 状态区图标、探针画布及 `MainViewModel` 契约，不引入第三方依赖。 [实施方案](VR-UI-001/R1-PROPOSAL.md) · [代码审核状态](../CRDocs/STATUS.md)

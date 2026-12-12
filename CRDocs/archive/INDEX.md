@@ -4,6 +4,8 @@
 
 | 归档目录 | 内容 | 查找入口 |
 | --- | --- | --- |
+| `2026-12-12_VR-DESKTOP-001_图标托盘与全局快捷键` | `VR-DESKTOP-001` 第 1 轮，L1 待审快照（原状态 `READY_FOR_REVIEW`，切换至 `VR-UI-001` 时按规则保留原状态归档） | [归档索引](2026-12-12_VR-DESKTOP-001_图标托盘与全局快捷键/INDEX.md) |
+| `2026-12-10_VR-PKG-001_轻量单文件交付` | `VR-PKG-001` 第 1 轮，L1 独立审核 `APPROVED`，单文件、坏缓存自愈和空目录实录通过 | [归档索引](2026-12-10_VR-PKG-001_轻量单文件交付/INDEX.md) |
 | `2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审` | `VR-CORE-001` 第 4 步（验收与 CRDocs 送审）第 3~5 轮完整交接，第 5 轮复审 `REJECTED`（`S4-03`/`S4-04` `RESOLVED`，15 秒/5 分钟校准实录与麦克风防串音样本复核通过；剩余 `S4-01`/`S4-02` 为验收脚本细节与单端点硬件限制，用户确认不影响正常录屏后收口归档） | [`INDEX.md`](2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审/INDEX.md) · [`STATUS.md`](2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审/STATUS.md) · [`REVIEW.md`](2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审/REVIEW.md) · [`IMPLEMENTATION.md`](2026-12-09_VR-CORE-001_第4步第3至5轮实录验收与脚本复审/IMPLEMENTATION.md) |
 | `2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证` | `VR-CORE-001` 第 4 步（验收与 CRDocs 送审）第 2 轮完整交接，当轮 `REJECTED`（`S4-01`、`S4-02` P1 `OPEN`，`S4-03` P2 `OPEN`；桌面隔离与单播放端点阻塞留证、PDB 与构建复核通过） | [`INDEX.md`](2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证/INDEX.md) · [`STATUS.md`](2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证/STATUS.md) · [`REVIEW.md`](2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证/REVIEW.md) · [`IMPLEMENTATION.md`](2026-12-09_VR-CORE-001_第4步第2轮整改与阻塞留证/IMPLEMENTATION.md) |
 | `2026-12-09_VR-CORE-001_第4步第1轮验收与送审` | `VR-CORE-001` 第 4 步（验收与 CRDocs 送审）第 1 轮完整交接，当轮 `REJECTED`（`S4-01`、`S4-02` P1 `OPEN`，`S4-03` P2 `OPEN`；五条送审实录、构建、默认回归 `41/41` 与第 3 步归档核对通过） | [`INDEX.md`](2026-12-09_VR-CORE-001_第4步第1轮验收与送审/INDEX.md) · [`STATUS.md`](2026-12-09_VR-CORE-001_第4步第1轮验收与送审/STATUS.md) · [`REVIEW.md`](2026-12-09_VR-CORE-001_第4步第1轮验收与送审/REVIEW.md) · [`IMPLEMENTATION.md`](2026-12-09_VR-CORE-001_第4步第1轮验收与送审/IMPLEMENTATION.md) |

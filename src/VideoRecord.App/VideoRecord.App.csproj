@@ -11,6 +11,7 @@
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\VideoRecord.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(LightweightPackage)' == 'true'">
@@ -20,6 +21,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Resource Include="Assets\VideoRecord.ico" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="ScreenRecorderLib" Version="7.0.1" GeneratePathProperty="true" />
     <InternalsVisibleTo Include="VideoRecord.Tests" />
